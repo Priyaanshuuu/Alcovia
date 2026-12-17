@@ -1,0 +1,193 @@
+# Implementation Steps (Reliability-First)
+
+Use this checklist to implement the project one step at a time.  
+**Rule:** do not move to the next step until the current step’s acceptance checks pass.
+
+## Guiding rules
+- [ ] Keep scope tight: implement only what the assignment requires.
+- [ ] Reliability > features: every behavior must be tested.
+- [ ] No system clock for business logic; use `meta.json.now`.
+- [ ] No data leakage; authorization runs before returning/mutating protected resources.
+- [ ] Do not hand-edit files in `data/` (treat as original fixtures).
+- [ ] Keep tradeoffs/assumptions in [`10_ASSUMPTIONS_AND_TRADEOFFS.md`](./10_ASSUMPTIONS_AND_TRADEOFFS.md), not in code paths.
+
+## Phase 0 — Baseline & scope lock
+- [x] Read assignment + `data/sample_calls.json` + `data/*.json` (done during docs; re-check before coding).
+- [x] Confirm required endpoints: `GET /tools`, `POST /reset`, `POST /tools/<tool_name>` (8 tools).
+- [x] Confirm response/error contract: `{ok:true,data}` / `{ok:false,error:{code,message}}`, codes `forbidden|not_found|invalid_request|needs_clarification`.
+- [ ] Create `.gitignore` entries for `.runtime-data/`, `actions_log.jsonl`, `.next/`, `node_modules/`, coverage/mutation reports. *(Root has no `.gitignore`; `app/.gitignore` exists but is missing `.runtime-data/` and `actions_log.jsonl`.)*
+
+**Done when:** scope is locked; no extra infrastructure planned.
+
+## Phase 1 — Project bootstrap (minimal)
+- [x] Initialize Next.js App Router + TypeScript (strict). *(Found in `app/`: Next.js 16.5.3 App Router scaffold, `tsconfig.json` has `"strict": true`, `next.config.ts` present.)*
+- [x] Add scripts: `dev`, `build`, `start`, `test`, `test:watch`. *(Added `test`, `test:watch`, plus `test:coverage` and `test:mutation` placeholders in `app/package.json`.)*
+- [x] Add Vitest config (Node environment for API/tool tests). *(Added `app/vitest.config.mts` with Node environment and `@` -> `src` alias; installed `vitest` + `@types/node@22`.)*
+- [x] Add a placeholder test and confirm `npm test` passes. *(Added `app/tests/placeholder.test.ts`; `npm test` passes.)*
+- [x] Confirm `npm run dev` starts the service. *(Verified via background run + HTTP smoke check.)*
+
+**Status:** **Complete**.
+
+**Done when:** one command runs tests, one command starts app.
+
+## Phase 2 — Core domain & error handling
+- [x] Add domain types (`Student`, `Parent`, `Coach`, `Roadmap`, `Session`, `ProgressLog`, `FAQ`, `Meta`, action records). *(Added `app/src/domain/types.ts`, matching observed data shapes exactly.)*
+- [x] Add `AppError` + error-code union + HTTP status mapping. *(Added `app/src/domain/errors.ts` with `ERROR_CODES`, `httpStatusFor`, `isErrorCode`, `AppError`, and factories.)*
+- [x] Add response helpers: `ok(data)` and `fail(code, message)`. *(Added `app/src/http/response.ts` with `ok`, `fail`, `failFromError`.)*
+- [x] Add unit tests for response envelope and error mapping. *(Added `app/tests/domain/errors.test.ts` and `app/tests/http/response.test.ts`; 37 tests pass, `tsc --noEmit` clean.)*
+
+**Status:** **Complete**.
+
+**Done when:** all errors map to the 4 allowed codes with consistent envelopes.
+
+## Phase 3 — Runtime data store + reset (foundation)
+- [ ] Implement runtime data copy: `data/` (originals) -> `.runtime-data/` (mutable).
+- [ ] Implement JSON read/write helpers (safe parse, clear errors).
+- [ ] Implement atomic writes (temp file + rename) for JSON mutations.
+- [ ] Implement per-resource async mutex/lock for read-modify-write.
+- [ ] Implement `reset()`:
+  - [ ] restore original JSON datasets
+  - [ ] clear/recreate `actions_log.jsonl`
+  - [ ] clear runtime escalation/feedback stores
+  - [ ] clear in-memory cache
+- [ ] Add tests: reset restores original S005; reset clears action log.
+
+**Done when:** state is deterministic and resettable.
+
+## Phase 4 — Validation schemas (trust boundary)
+- [ ] Add strict envelope schema (`caller_id`, `role`, `args`; no unknown keys).
+- [ ] Add strict per-tool arg schemas for all 8 tools.
+- [ ] Add date/time validators (`YYYY-MM-DD`, ISO datetime with offset).
+- [ ] Map Zod/schema failures to `invalid_request` (no stack traces).
+- [ ] Add unit tests: valid sample args pass; missing/extra/invalid args fail.
+
+**Done when:** malformed/unknown input is rejected before business logic.
+
+## Phase 5 — Central authorization (security gate)
+- [ ] Implement caller resolution (teen/parent/coach) from runtime data.
+- [ ] Implement centralized policy checks:
+  - [ ] function-level (tool allowed)
+  - [ ] relationship/object-level (student/session ownership)
+  - [ ] field-level projection rules
+- [ ] Enforce deny-by-default.
+- [ ] Add unit tests for permission matrix:
+  - [ ] P001 cannot access ST002
+  - [ ] C01 cannot access ST003
+  - [ ] ST001 cannot access ST002
+  - [ ] P001 cannot reschedule S005 (belongs to ST014)
+  - [ ] P004 can access ST005/ST006
+  - [ ] P006/P007 can access ST008
+
+**Done when:** ID tampering is blocked consistently across tools.
+
+## Phase 6 — Tool registry + GET /tools
+- [ ] Create tool registry (name, description, args schema, handler).
+- [ ] Implement `GET /tools` returning exactly 8 tools.
+- [ ] Ensure descriptions are model-facing and schemas match runtime validation.
+- [ ] Add integration test: 8 tools present, required fields present, no extra/missing names.
+
+**Done when:** tool discovery is contract-correct.
+
+## Phase 7 — Read tools (safe first)
+- [ ] Implement shared student-resolution + auth helper.
+- [ ] `list_students` (name filter, trimmed/case-insensitive; projection only).
+- [ ] `get_roadmap` (missing roadmap => `not_found` after auth; ST015 case).
+- [ ] `list_sessions` (`meta.now` filter, sort asc, summary mapping, hide internal fields).
+- [ ] `get_progress` (inclusive date range, sort asc, case-insensitive ID match, hide `logged_by`).
+- [ ] Add integration tests for all sample read calls.
+- [ ] Add edge-case tests: ST015 no roadmap, ST015 empty progress, ST011 name match, L010 `st003`, S006/S009 classification.
+
+**Done when:** all read tools pass contract + auth + edge tests.
+
+## Phase 8 — FAQ search (safe, no leakage)
+- [ ] Implement `search_faqs` with audience filter first.
+- [ ] Enforce audience rule: teen/parent see `all` only; coach sees `all`+`internal` (document assumption).
+- [ ] Implement deterministic ranking (relevance, then `updated_at` desc, then `faq_id`).
+- [ ] Add tests: F004 sample query, internal FAQ hidden from teen/parent, F017 ranks above F002.
+
+**Done when:** FAQ answers are relevant and never leak internal entries.
+
+## Phase 9 — Action tools + action log (real mutations)
+- [ ] Implement action log appender (`actions_log.jsonl`, one JSON object per line).
+- [ ] `reschedule_session`:
+  - [ ] resolve session by ID
+  - [ ] duplicate ID => `needs_clarification` (S057)
+  - [ ] authorize owning student
+  - [ ] allow only scheduled future session
+  - [ ] validate new datetime (ISO + future vs `meta.now`)
+  - [ ] reject overlap (documented assumption) / invalid state
+  - [ ] atomic update + append action log
+- [ ] `escalate_to_coach`:
+  - [ ] authorize student
+  - [ ] derive coach from student record (never from caller input)
+  - [ ] create unique task ID
+  - [ ] persist + append action log
+- [ ] `log_feedback`:
+  - [ ] authorize student
+  - [ ] create unique feedback ID
+  - [ ] persist + append action log
+- [ ] Add tests: sample action calls, mutation visible in subsequent read, action log line appended, failed action does not append.
+
+**Done when:** actions are safe, persisted, logged, and observable.
+
+## Phase 10 — Route wiring
+- [ ] Implement `POST /tools/[tool]/route.ts` dispatcher.
+- [ ] Handle malformed JSON as `invalid_request`.
+- [ ] Validate envelope -> resolve tool -> validate args -> authorize/execute -> map errors.
+- [ ] Implement `POST /reset` route.
+- [ ] Add integration tests for unknown tool, bad method/body, reset endpoint.
+
+**Done when:** all endpoints work through the real HTTP contract.
+
+## Phase 11 — Reliability & mutation testing (top priority)
+- [ ] Add/complete test suites:
+  - [ ] unit: schema, policy, date logic, ranking, projection, store/reset
+  - [ ] integration: all 8 tools + GET /tools + POST /reset
+  - [ ] negative/abuse: unknown fields, bad IDs, role tampering, malformed JSON
+  - [ ] sequences: reschedule->list, action->log, reset->original
+- [ ] Ensure all 4 error codes are exercised.
+- [ ] Ensure no response leaks `internal_note`, `mentor_id`, `logged_by`, `phone`, `parent_ids`, `joined_on`.
+- [ ] Install and configure **Stryker** for mutation testing (Vitest runner).
+- [ ] Add scripts: `test:mutation` (and optionally `test:coverage`).
+- [ ] Run mutation tests on critical modules first:
+  - [ ] authorization/policy
+  - [ ] schema validation
+  - [ ] session reschedule rules
+  - [ ] FAQ filtering/ranking
+  - [ ] store/reset/action-log
+- [ ] Fix surviving mutants (add/strengthen assertions) until mutation score is acceptable.
+
+**Suggested Stryker setup (when implementing):**
+```bash
+npm i -D @stryker-mutator/core @stryker-mutator/vitest-runner
+npx stryker init
+```
+
+**Suggested command:**
+```bash
+npm run test:mutation
+```
+
+**Done when:** tests pass and mutation testing shows critical logic is actually asserted (not just executed).
+
+## Phase 12 — Final verification & handoff
+- [ ] Run full test suite: `npm test`.
+- [ ] Run mutation suite: `npm run test:mutation`.
+- [ ] Manual smoke checks:
+  - [ ] `GET /tools` returns 8 tools
+  - [ ] sample calls behave as expected
+  - [ ] unauthorized ID tampering returns `forbidden`
+  - [ ] reschedule persists and is visible
+  - [ ] `actions_log.jsonl` appended for successful actions only
+  - [ ] `POST /reset` restores original state
+- [ ] Update `README.md` (run command, key data findings, assumptions).
+- [ ] Confirm no changes inside `data/`.
+
+**Done when:** a grader can run one command, tests are green, and behavior is explainable.
+
+## Quick reference (do not forget)
+- [ ] Error codes only: `forbidden`, `not_found`, `invalid_request`, `needs_clarification`
+- [ ] Time source only: `data/meta.json` / runtime copy `now`
+- [ ] Action success only => append `actions_log.jsonl`
+- [ ] `POST /reset` => restore originals + clear action log
+- [ ] Reliability gate: unit/integration + mutation tests before final submission
