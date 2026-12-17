@@ -15,7 +15,7 @@ Use this checklist to implement the project one step at a time.
 - [x] Read assignment + `data/sample_calls.json` + `data/*.json` (done during docs; re-check before coding).
 - [x] Confirm required endpoints: `GET /tools`, `POST /reset`, `POST /tools/<tool_name>` (8 tools).
 - [x] Confirm response/error contract: `{ok:true,data}` / `{ok:false,error:{code,message}}`, codes `forbidden|not_found|invalid_request|needs_clarification`.
-- [ ] Create `.gitignore` entries for `.runtime-data/`, `actions_log.jsonl`, `.next/`, `node_modules/`, coverage/mutation reports. *(Root has no `.gitignore`; `app/.gitignore` exists but is missing `.runtime-data/` and `actions_log.jsonl`.)*
+- [x] Create `.gitignore` entries for `.runtime-data/`, `actions_log.jsonl`, `.next/`, `node_modules/`, coverage/mutation reports. *(Added to `app/.gitignore`.)*
 
 **Done when:** scope is locked; no extra infrastructure planned.
 
@@ -41,16 +41,18 @@ Use this checklist to implement the project one step at a time.
 **Done when:** all errors map to the 4 allowed codes with consistent envelopes.
 
 ## Phase 3 — Runtime data store + reset (foundation)
-- [ ] Implement runtime data copy: `data/` (originals) -> `.runtime-data/` (mutable).
-- [ ] Implement JSON read/write helpers (safe parse, clear errors).
-- [ ] Implement atomic writes (temp file + rename) for JSON mutations.
-- [ ] Implement per-resource async mutex/lock for read-modify-write.
-- [ ] Implement `reset()`:
-  - [ ] restore original JSON datasets
-  - [ ] clear/recreate `actions_log.jsonl`
-  - [ ] clear runtime escalation/feedback stores
-  - [ ] clear in-memory cache
-- [ ] Add tests: reset restores original S005; reset clears action log.
+- [x] Implement runtime data copy: `data/` (originals) -> `.runtime-data/` (mutable). *(Added `app/src/data/paths.ts` and `app/src/data/store.ts`; originals are copied verbatim, including `sample_calls.json`.)*
+- [x] Implement JSON read/write helpers (safe parse, clear errors). *(Added `app/src/data/files.ts` with `readJson`/`fileExists`; parse/read failures map to `invalid_request` AppError without file-path leaks.)*
+- [x] Implement atomic writes (temp file + rename) for JSON mutations. *(Implemented in `atomicWriteJson`; temp file cleaned up in `finally`.)*
+- [x] Implement per-resource async mutex/lock for read-modify-write. *(Added `app/src/data/mutex.ts`; exposed via `store.withLock(resource, work)`.)*
+- [x] Implement `reset()`:
+  - [x] restore original JSON datasets
+  - [x] clear/recreate `actions_log.jsonl`
+  - [x] clear runtime escalation/feedback stores
+  - [x] clear in-memory cache
+- [x] Add tests: reset restores original S005; reset clears action log. *(Added `app/tests/data/store.test.ts`, `files.test.ts`, `mutex.test.ts`, and a `clock.ts` test via `store.test.ts`.)*
+
+**Status:** **Complete**. All state is deterministic and resettable; system clock is never used (`app/src/services/clock.ts`).
 
 **Done when:** state is deterministic and resettable.
 

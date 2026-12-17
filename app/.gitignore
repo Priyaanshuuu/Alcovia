@@ -12,6 +12,12 @@
 
 # testing
 /coverage
+/.stryker-tmp
+/stryker-report
+
+# runtime mutable data (generated from ../data, never committed)
+/.runtime-data/
+/actions_log.jsonl
 
 # next.js
 /.next/
