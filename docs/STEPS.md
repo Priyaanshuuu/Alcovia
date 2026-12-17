@@ -57,11 +57,13 @@ Use this checklist to implement the project one step at a time.
 **Done when:** state is deterministic and resettable.
 
 ## Phase 4 — Validation schemas (trust boundary)
-- [ ] Add strict envelope schema (`caller_id`, `role`, `args`; no unknown keys).
-- [ ] Add strict per-tool arg schemas for all 8 tools.
-- [ ] Add date/time validators (`YYYY-MM-DD`, ISO datetime with offset).
-- [ ] Map Zod/schema failures to `invalid_request` (no stack traces).
-- [ ] Add unit tests: valid sample args pass; missing/extra/invalid args fail.
+- [x] Add strict envelope schema (`caller_id`, `role`, `args`; no unknown keys). *(Added `app/src/schemas/envelope.ts` with `envelopeSchema` and `envelopeWithArgs`.)*
+- [x] Add strict per-tool arg schemas for all 8 tools. *(Added `app/src/schemas/tools.ts` with a `toolArgSchemas` registry keyed by canonical tool names.)*
+- [x] Add date/time validators (`YYYY-MM-DD`, ISO datetime with offset). *(Added `app/src/schemas/common.ts`; Zod 4 `z.iso.date()` and `z.iso.datetime({offset:true})`.)*
+- [x] Map Zod/schema failures to `invalid_request` (no stack traces). *(Added `app/src/schemas/parse.ts` with `describeZodError`, `parseWithSchema`, `parseEnvelope`, `parseArgs`, `parseRequest`; messages contain field/key names only.)*
+- [x] Add unit tests: valid sample args pass; missing/extra/invalid args fail. *(Added `tests/schemas/{common,envelope,tools,parse}.test.ts` and a `sample_calls.json` fixture loader; all sample calls validate.)*
+
+**Status:** **Complete**. `zod@4.6.7` is now a declared dependency.
 
 **Done when:** malformed/unknown input is rejected before business logic.
 
