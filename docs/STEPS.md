@@ -97,13 +97,15 @@ Use this checklist to implement the project one step at a time.
 **Done when:** tool discovery is contract-correct.
 
 ## Phase 7 — Read tools (safe first)
-- [ ] Implement shared student-resolution + auth helper.
-- [ ] `list_students` (name filter, trimmed/case-insensitive; projection only).
-- [ ] `get_roadmap` (missing roadmap => `not_found` after auth; ST015 case).
-- [ ] `list_sessions` (`meta.now` filter, sort asc, summary mapping, hide internal fields).
-- [ ] `get_progress` (inclusive date range, sort asc, case-insensitive ID match, hide `logged_by`).
-- [ ] Add integration tests for all sample read calls.
-- [ ] Add edge-case tests: ST015 no roadmap, ST015 empty progress, ST011 name match, L010 `st003`, S006/S009 classification.
+- [x] Implement shared student-resolution + auth helper. *(Added `app/src/tools/shared.ts`: `studentsForCaller` and `resolveAuthorizedStudent`, both built on the central policy gate.)*
+- [x] `list_students` (name filter, trimmed/case-insensitive; projection only). *(Added `app/src/tools/handlers/reads.ts`; normalized substring filter, `student_id` asc, projected fields only.)*
+- [x] `get_roadmap` (missing roadmap => `not_found` after auth; ST015 case). *(Authorize student first, then case-insensitive roadmap lookup; missing => `not_found`.)*
+- [x] `list_sessions` (`meta.now` filter, sort asc, summary mapping, hide internal fields). *(Upcoming = `scheduled` and `start > now`; past = `start <= now`; projected via `projectSession`.)*
+- [x] `get_progress` (inclusive date range, sort asc, case-insensitive ID match, hide `logged_by`). *(Inclusive bounds, `date`/`log_id` sort, catches lowercase `st003`.)*
+- [x] Add integration tests for all sample read calls. *(All 4 read samples compared exactly to `data/sample_calls.json` expected data.)*
+- [x] Add edge-case tests: ST015 no roadmap, ST015 empty progress, ST011 name match, L010 `st003`, S006/S009 classification. *(Plus P004/P006/P007 relationships, C03 paused ST013, duplicate S057, auth failures, and internal-field leakage guards.)*
+
+**Status:** **Complete**. Handlers wired into the registry in `app/src/tools/definitions.ts`. `npm test`: 17 files / 240 tests pass; `npx tsc --noEmit` clean.
 
 **Done when:** all read tools pass contract + auth + edge tests.
 
