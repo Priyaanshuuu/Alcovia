@@ -9,6 +9,7 @@ import {
   rescheduleSessionArgs,
   searchFaqsArgs,
 } from "@/schemas/tools";
+import { searchFaqsHandler } from "./handlers/faqs";
 import {
   getProgressHandler,
   getRoadmapHandler,
@@ -18,7 +19,7 @@ import {
 import { defineTool } from "./types";
 
 /**
- * Handlers for tools not yet implemented (Phases 8-9) deliberately fail closed
+ * Handlers for tools not yet implemented (Phase 9) deliberately fail closed
  * instead of touching data.
  */
 const pendingHandler = async (): Promise<never> => {
@@ -64,7 +65,7 @@ export const toolDefinitions = [
     description:
       "Search program FAQs for a question. Use for general program policy questions (rescheduling policy, refunds, session length, workshops, contact, privacy). Returns relevant FAQ entries; do not guess policy beyond returned results.",
     argsSchema: searchFaqsArgs,
-    handler: pendingHandler,
+    handler: searchFaqsHandler,
   }),
   defineTool({
     name: "reschedule_session",

@@ -110,10 +110,12 @@ Use this checklist to implement the project one step at a time.
 **Done when:** all read tools pass contract + auth + edge tests.
 
 ## Phase 8 — FAQ search (safe, no leakage)
-- [ ] Implement `search_faqs` with audience filter first.
-- [ ] Enforce audience rule: teen/parent see `all` only; coach sees `all`+`internal` (document assumption).
-- [ ] Implement deterministic ranking (relevance, then `updated_at` desc, then `faq_id`).
-- [ ] Add tests: F004 sample query, internal FAQ hidden from teen/parent, F017 ranks above F002.
+- [x] Implement `search_faqs` with audience filter first. *(Added `app/src/tools/handlers/faqs.ts`; `filterFaqsForCaller` runs before any scoring or projection.)*
+- [x] Enforce audience rule: teen/parent see `all` only; coach sees `all`+`internal` (document assumption). *(Already in `app/src/auth/policy.ts`; test covers teen, parent, and coach.)*
+- [x] Implement deterministic ranking (relevance, then `updated_at` desc, then `faq_id`). *(Token coverage over question/answer/category, stop-word filtering, exact-phrase boost, half-of-terms threshold; documented in `10_ASSUMPTIONS_AND_TRADEOFFS.md`.)*
+- [x] Add tests: F004 sample query, internal FAQ hidden from teen/parent, F017 ranks above F002. *(Added `tests/tools/faqs.test.ts`; also F018 > F003, projection guards, no-match/stopword-only cases.)*
+
+**Status:** **Complete**. Wired into the registry. `npm test`: 18 files / 253 tests pass; `npx tsc --noEmit` clean.
 
 **Done when:** FAQ answers are relevant and never leak internal entries.
 

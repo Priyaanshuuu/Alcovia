@@ -22,6 +22,7 @@
 | Overlap rule | Reject reschedule when new slot overlaps another non-cancelled session for same student (`invalid_request`) | Conservative safety assumption; avoids double-booking. |
 | FAQ audience | teen/parent: `all` only; coach: `all` + `internal` | Prevents internal policy leakage; gives coaches operational context (assumption). |
 | FAQ ranking | relevance desc, `updated_at` desc, `faq_id` asc | Surfaces newer conflicting policy first (F017 over F002, F018 over F003). |
+| FAQ match threshold | Ignore common question words; require at least half of meaningful query terms (minimum 1), with a small exact-phrase boost | Prevents generic single-word overlaps from flooding results; matching is unspecified by the assignment. |
 | ID matching | Case-insensitive lookup; canonical stored IDs in responses | Handles `st003` progress-log anomaly without hiding data. |
 | Name matching | Trim + casefold + substring | Handles ST011 leading-space/lowercase anomaly. |
 | Unknown args/fields | Reject (strict Zod schemas) | Prevents mass assignment / property-level abuse (OWASP API3). |
