@@ -68,19 +68,21 @@ Use this checklist to implement the project one step at a time.
 **Done when:** malformed/unknown input is rejected before business logic.
 
 ## Phase 5 — Central authorization (security gate)
-- [ ] Implement caller resolution (teen/parent/coach) from runtime data.
-- [ ] Implement centralized policy checks:
-  - [ ] function-level (tool allowed)
-  - [ ] relationship/object-level (student/session ownership)
-  - [ ] field-level projection rules
-- [ ] Enforce deny-by-default.
-- [ ] Add unit tests for permission matrix:
-  - [ ] P001 cannot access ST002
-  - [ ] C01 cannot access ST003
-  - [ ] ST001 cannot access ST002
-  - [ ] P001 cannot reschedule S005 (belongs to ST014)
-  - [ ] P004 can access ST005/ST006
-  - [ ] P006/P007 can access ST008
+- [x] Implement caller resolution (teen/parent/coach) from runtime data. *(Added `app/src/auth/context.ts`; unknown caller/role => `invalid_request`, case-insensitive ID resolution with canonical ID returned.)*
+- [x] Implement centralized policy checks:
+  - [x] function-level (tool allowed) *(enforced via per-tool handler dispatch + policy checks; registry wiring in Phase 6/10)*
+  - [x] relationship/object-level (student/session ownership) *(Added `app/src/auth/policy.ts`: `canAccessStudent`, `assertCanAccessStudent`, `requireAuthorizedStudent`, `assertCanAccessSession`.)*
+  - [x] field-level projection rules *(Added `app/src/services/projection.ts` for student/session/progress/faq/action/roadmap projections; internal/PII fields omitted.)*
+- [x] Enforce deny-by-default. *(No access without explicit relationship; unknown/missing handled as `invalid_request`/`not_found`/`forbidden` as specified.)*
+- [x] Add unit tests for permission matrix:
+  - [x] P001 cannot access ST002
+  - [x] C01 cannot access ST003
+  - [x] ST001 cannot access ST002
+  - [x] P001 cannot reschedule S005 (belongs to ST014) *(session ownership check)*
+  - [x] P004 can access ST005/ST006
+  - [x] P006/P007 can access ST008
+
+**Status:** **Complete**. Added `tests/auth/context.test.ts`, `tests/auth/policy.test.ts`, `tests/services/projection.test.ts`, `tests/services/ids.test.ts`.
 
 **Done when:** ID tampering is blocked consistently across tools.
 
