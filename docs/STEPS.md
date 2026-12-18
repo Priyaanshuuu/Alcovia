@@ -87,10 +87,12 @@ Use this checklist to implement the project one step at a time.
 **Done when:** ID tampering is blocked consistently across tools.
 
 ## Phase 6 — Tool registry + GET /tools
-- [ ] Create tool registry (name, description, args schema, handler).
-- [ ] Implement `GET /tools` returning exactly 8 tools.
-- [ ] Ensure descriptions are model-facing and schemas match runtime validation.
-- [ ] Add integration test: 8 tools present, required fields present, no extra/missing names.
+- [x] Create tool registry (name, description, args schema, handler). *(Added `app/src/tools/{types,definitions,registry,discovery}.ts`; one entry per canonical tool with the Zod args schema used at runtime. Handlers fail closed until wired in Phases 7-9.)*
+- [x] Implement `GET /tools` returning exactly 8 tools. *(Added `app/app/tools/route.ts`; returns `ok({ tools })`; live smoke check returned HTTP 200 with all 8 names.)*
+- [x] Ensure descriptions are model-facing and schemas match runtime validation. *(Descriptions copied verbatim from `11_TOOL_DISCOVERY_DESIGN.md`; `args_schema` is generated from the same Zod schemas used for validation, with `$schema` removed and `required: []` normalized.)*
+- [x] Add integration test: 8 tools present, required fields present, no extra/missing names. *(Added `tests/tools/discovery.test.ts` and `tests/http/tools-route.test.ts`.)*
+
+**Status:** **Complete**. `npm test`: 16 files / 212 tests pass; `npx tsc --noEmit` clean.
 
 **Done when:** tool discovery is contract-correct.
 
