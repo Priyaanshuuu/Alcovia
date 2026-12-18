@@ -21,7 +21,7 @@ Use this checklist to implement the project one step at a time.
 
 ## Phase 1 — Project bootstrap (minimal)
 - [x] Initialize Next.js App Router + TypeScript (strict). *(Found in `app/`: Next.js 16.5.3 App Router scaffold, `tsconfig.json` has `"strict": true`, `next.config.ts` present.)*
-- [x] Add scripts: `dev`, `build`, `start`, `test`, `test:watch`. *(Added `test`, `test:watch`, plus `test:coverage` and `test:mutation` placeholders in `app/package.json`.)*
+- [x] Add scripts: `dev`, `build`, `start`, `test`, `test:watch`. *(I added `test`, `test:watch`, `test:coverage`, and `test:mutation` in `app/package.json`.)*
 - [x] Add Vitest config (Node environment for API/tool tests). *(Added `app/vitest.config.mts` with Node environment and `@` -> `src` alias; installed `vitest` + `@types/node@22`.)*
 - [x] Add a placeholder test and confirm `npm test` passes. *(Added `app/tests/placeholder.test.ts`; `npm test` passes.)*
 - [x] Confirm `npm run dev` starts the service. *(Verified via background run + HTTP smoke check.)*
@@ -173,7 +173,7 @@ Use this checklist to implement the project one step at a time.
   - [x] store/reset/action-log
 - [x] Fix surviving mutants (add/strengthen assertions) until mutation score is acceptable.
 
-**Status:** **Complete**. Added `tests/http/reliability.test.ts` plus targeted regression tests (parse/policy/context/store/files/instance/faq/actions). Installed Stryker + Vitest runner + V8 coverage; config scopes mutation to `src/auth`, `src/schemas`, `src/services`, `src/data`, `src/tools/handlers`, and `src/http`. Final mutation run: **99.55% overall (637 killed, 21 timeout, 0 survived, 3 no-coverage)**, above the 70 break threshold.
+**Status:** **Complete**. I added `tests/http/reliability.test.ts` plus targeted regression tests (parse/policy/context/store/files/instance/faq/actions). I installed Stryker + Vitest runner + V8 coverage and scoped mutation to `src/auth`, `src/schemas`, `src/services`, `src/data`, `src/tools/handlers`, and `src/http`. My final mutation run was **99.55% overall (637 killed, 21 timeout, 0 survived, 3 no-coverage)**, above the 70 break threshold.
 
 **Done when:** tests pass and mutation testing shows critical logic is actually asserted (not just executed).
 
@@ -190,7 +190,7 @@ Use this checklist to implement the project one step at a time.
 - [x] Update `README.md` (run command, key data findings, assumptions).
 - [x] Confirm no changes inside `data/`.
 
-**Status:** **Complete**. `npm test`: 24 files / 328 tests pass. `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass. `npm run test:mutation` passes (99.55%, 0 survivors). Live smoke against `next start` confirmed the required endpoints/flows and reset restoration. `git diff -- data` is empty.
+**Status:** **Complete**. I ran `npm test`: 24 files / 328 tests pass. `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass. `npm run test:mutation` passes (99.55%, 0 survivors). I confirmed the required endpoints/flows and reset restoration with a live smoke test against `next start`. `git diff -- data` is empty.
 
 **Done when:** a grader can run one command, tests are green, and behavior is explainable.
 

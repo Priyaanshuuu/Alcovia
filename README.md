@@ -1,6 +1,6 @@
 # Alcovia SDE Intern Take-Home
 
-Reliability-first tool service for the Alcovia assistant. It exposes tool discovery, eight callable tools, and a deterministic reset endpoint using Next.js App Router + TypeScript.
+I built this as a reliability-first tool service for the Alcovia assistant. It exposes tool discovery, eight callable tools, and a deterministic reset endpoint using Next.js App Router + TypeScript.
 
 ## Prerequisites
 
@@ -10,8 +10,10 @@ Reliability-first tool service for the Alcovia assistant. It exposes tool discov
 
 ## Fresh-clone verification
 
+I used this command sequence to verify a clean clone:
+
 ```bash
-git clone <your-repo-url>
+git clone <repo-url>
 cd <repo-folder>
 cd app
 npm ci                 # install exactly from package-lock.json
@@ -23,7 +25,7 @@ npm run build          # production build
 npm run test:mutation  # Stryker (about 4 minutes)
 ```
 
-Expected mutation result: **99.55% overall, 100% covered, 0 survived mutants**.
+The mutation result I recorded was **99.55% overall, 100% covered, 0 survived mutants**.
 
 ## Run
 
@@ -45,7 +47,7 @@ npx tsc --noEmit      # strict type check
 npm run lint          # ESLint
 ```
 
-Stryker mutates **source files only**; the test suite is the fixed oracle and is never mutated. Full explanation, sandbox/fixture details, thresholds, and troubleshooting are in [`docs/12_REPRODUCIBILITY_AND_MUTATION.md`](docs/12_REPRODUCIBILITY_AND_MUTATION.md).
+I used Stryker to mutate **source files only**. I kept the test suite unchanged as the oracle because mutating tests would weaken the score. I wrote the full explanation, sandbox/fixture details, thresholds, and troubleshooting in [`docs/12_REPRODUCIBILITY_AND_MUTATION.md`](docs/12_REPRODUCIBILITY_AND_MUTATION.md).
 
 ## HTTP contract
 
