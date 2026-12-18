@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { idsEqual, normalizeId, normalizeText } from "@/services/ids";
+import {
+  idsEqual,
+  nextSequentialId,
+  normalizeId,
+  normalizeText,
+} from "@/services/ids";
 
 describe("normalizeId", () => {
   it("uppercases and trims", () => {
@@ -21,5 +26,16 @@ describe("idsEqual", () => {
 describe("normalizeText", () => {
   it("trims, collapses whitespace, and lowercases", () => {
     expect(normalizeText("  Aarav   Khanna ")).toBe("aarav khanna");
+  });
+});
+
+describe("nextSequentialId", () => {
+  it("starts at 0001 when no IDs exist", () => {
+    expect(nextSequentialId("T-", [])).toBe("T-0001");
+    expect(nextSequentialId("FB-", [])).toBe("FB-0001");
+  });
+
+  it("skips used IDs case-insensitively", () => {
+    expect(nextSequentialId("T-", ["T-0001", "t-0002"])).toBe("T-0003");
   });
 });

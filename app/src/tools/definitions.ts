@@ -1,4 +1,3 @@
-import { AppError } from "@/domain/errors";
 import {
   escalateToCoachArgs,
   getProgressArgs,
@@ -9,6 +8,11 @@ import {
   rescheduleSessionArgs,
   searchFaqsArgs,
 } from "@/schemas/tools";
+import {
+  escalateToCoachHandler,
+  logFeedbackHandler,
+  rescheduleSessionHandler,
+} from "./handlers/actions";
 import { searchFaqsHandler } from "./handlers/faqs";
 import {
   getProgressHandler,
@@ -17,14 +21,6 @@ import {
   listStudentsHandler,
 } from "./handlers/reads";
 import { defineTool } from "./types";
-
-/**
- * Handlers for tools not yet implemented (Phase 9) deliberately fail closed
- * instead of touching data.
- */
-const pendingHandler = async (): Promise<never> => {
-  throw new AppError("not_found", "Tool handler is not available.");
-};
 
 /**
  * Descriptions are the exact model-facing catalog from
@@ -72,20 +68,20 @@ export const toolDefinitions = [
     description:
       "Reschedule an existing scheduled session to a new datetime. Use only when the user clearly asks to move/reschedule a specific session and provides or confirms the new datetime. Requires session_id and ISO 8601 new_datetime with timezone offset. This is a real state-changing action.",
     argsSchema: rescheduleSessionArgs,
-    handler: pendingHandler,
+    handler: rescheduleSessionHandler,
   }),
   defineTool({
     name: "escalate_to_coach",
     description:
       "Create an escalation/task for the student's assigned coach. Use when the user asks to contact/escalate to coach or requests coach follow-up (e.g., mentor change). Requires student_id, reason, and summary. Real state-changing action; records an internal task but sends no external message.",
     argsSchema: escalateToCoachArgs,
-    handler: pendingHandler,
+    handler: escalateToCoachHandler,
   }),
   defineTool({
     name: "log_feedback",
     description:
       "Record feedback or a complaint for an authorized student. Use when the user wants to leave feedback/complaint/suggestion. Requires student_id and text. Real state-changing action.",
     argsSchema: logFeedbackArgs,
-    handler: pendingHandler,
+    handler: logFeedbackHandler,
   }),
 ] as const;

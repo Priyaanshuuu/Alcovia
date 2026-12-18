@@ -120,25 +120,27 @@ Use this checklist to implement the project one step at a time.
 **Done when:** FAQ answers are relevant and never leak internal entries.
 
 ## Phase 9 — Action tools + action log (real mutations)
-- [ ] Implement action log appender (`actions_log.jsonl`, one JSON object per line).
-- [ ] `reschedule_session`:
-  - [ ] resolve session by ID
-  - [ ] duplicate ID => `needs_clarification` (S057)
-  - [ ] authorize owning student
-  - [ ] allow only scheduled future session
-  - [ ] validate new datetime (ISO + future vs `meta.now`)
-  - [ ] reject overlap (documented assumption) / invalid state
-  - [ ] atomic update + append action log
-- [ ] `escalate_to_coach`:
-  - [ ] authorize student
-  - [ ] derive coach from student record (never from caller input)
-  - [ ] create unique task ID
-  - [ ] persist + append action log
-- [ ] `log_feedback`:
-  - [ ] authorize student
-  - [ ] create unique feedback ID
-  - [ ] persist + append action log
-- [ ] Add tests: sample action calls, mutation visible in subsequent read, action log line appended, failed action does not append.
+- [x] Implement action log appender (`actions_log.jsonl`, one JSON object per line). *(Added `app/src/services/action-log.ts`; `meta.now` timestamp, minimal result identifiers, delegated to the store's JSONL appender.)*
+- [x] `reschedule_session`:
+  - [x] resolve session by ID *(case-insensitive)*
+  - [x] duplicate ID => `needs_clarification` (S057)
+  - [x] authorize owning student
+  - [x] allow only scheduled future session
+  - [x] validate new datetime (ISO + future vs `meta.now`)
+  - [x] reject overlap (documented assumption) / invalid state
+  - [x] atomic update + append action log *(per-resource mutex, atomic JSON rewrite, log appended only after success)*
+- [x] `escalate_to_coach`:
+  - [x] authorize student
+  - [x] derive coach from student record (never from caller input) *(caller-supplied `coach_id` rejected by strict schema)*
+  - [x] create unique task ID *(`T-0001`, `T-0002`, … via `nextSequentialId`)*
+  - [x] persist + append action log
+- [x] `log_feedback`:
+  - [x] authorize student
+  - [x] create unique feedback ID *(`FB-0001`, `FB-0002`, …)*
+  - [x] persist + append action log
+- [x] Add tests: sample action calls, mutation visible in subsequent read, action log line appended, failed action does not append. *(Added `tests/tools/actions.test.ts` with all 3 samples, reschedule→list visibility, log shape, every rejection path, unique IDs, and reset restoration; plus `nextSequentialId` tests.)*
+
+**Status:** **Complete**. All 8 tools now have real handlers. `npm test`: 19 files / 270 tests pass; `npx tsc --noEmit` clean.
 
 **Done when:** actions are safe, persisted, logged, and observable.
 
