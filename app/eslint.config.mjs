@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated test/build artifacts.
+    ".stryker-tmp/**",
+    "reports/**",
+    "coverage/**",
+    "stryker.log",
   ]),
 ]);
 

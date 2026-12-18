@@ -1,6 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ORIGINAL_DATA_DIR } from "@/data/paths";
+import { createDataStore } from "@/data/store";
 import type { ActionLogEntry, Session } from "@/domain/types";
 import { currentTime, currentTimeMs } from "@/services/clock";
 import { createTempStore, type TempStoreFixture } from "../helpers/temp-store";
@@ -30,6 +32,15 @@ describe("initialization", () => {
     );
 
     expect(JSON.parse(files)).toHaveLength(15);
+  });
+
+  it("creates missing parent directories for a nested runtime path", async () => {
+    const store = createDataStore({
+      runtimeDir: path.join(fixture.directory, "deep", "nested", ".runtime-data"),
+      actionLogPath: path.join(fixture.directory, "deep", "logs", "actions.jsonl"),
+    });
+
+    await expect(store.getStudents()).resolves.toHaveLength(15);
   });
 
   it("copies sample_calls.json as well", async () => {
@@ -66,6 +77,14 @@ describe("reads", () => {
     expect(await currentTimeMs(fixture.store)).toBe(
       Date.parse("2026-12-21T10:00:00+05:30"),
     );
+  });
+
+  it("serves repeated reads from the cache", async () => {
+    const first = await fixture.store.getStudents();
+    const runtimeFile = path.join(fixture.directory, ".runtime-data", "students.json");
+    await writeFile(runtimeFile, "[]", "utf8");
+
+    await expect(fixture.store.getStudents()).resolves.toEqual(first);
   });
 
   it("returns deep-cloned data so callers cannot mutate the cache", async () => {
@@ -244,7 +263,7 @@ describe("reset", () => {
       "meta.json",
       "sample_calls.json",
     ]) {
-      const original = await readFile(path.resolve(process.cwd(), "../data", name), "utf8");
+      const original = await readFile(path.join(ORIGINAL_DATA_DIR, name), "utf8");
       const copy = await readFile(path.join(runtime, name), "utf8");
       expect(copy).toBe(original);
     }
@@ -255,5 +274,22 @@ describe("reset", () => {
 
     await expect(fixture.store.reset()).resolves.toBeUndefined();
     expect(await fixture.store.readActionLog()).toEqual([]);
+  });
+});
+
+describe("createDataStore defaults", () => {
+  it("uses the supplied original data directory when not overridden", async () => {
+    const runtimeDir = path.join(fixture.directory, "default-options-runtime");
+    const store = createDataStore({
+      runtimeDir,
+      actionLogPath: path.join(fixture.directory, "default-options.jsonl"),
+    });
+
+    const meta = await store.getMeta();
+    const original = JSON.parse(
+      await readFile(path.join(ORIGINAL_DATA_DIR, "meta.json"), "utf8"),
+    );
+
+    expect(meta).toEqual(original);
   });
 });

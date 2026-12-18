@@ -70,7 +70,13 @@ describe("POST /tools/:tool error contract", () => {
       const response = await dispatch("list_students", body);
 
       expect(response.status).toBe(400);
-      expect((await response.json()).error.code).toBe("invalid_request");
+      expect(await response.json()).toEqual({
+        ok: false,
+        error: {
+          code: "invalid_request",
+          message: "Request body must be valid JSON.",
+        },
+      });
     }
   });
 
@@ -152,7 +158,15 @@ describe("POST /tools/:tool error contract", () => {
     const response = errorResponse(unexpected);
 
     expect(response.status).toBe(400);
-    expect(await response.text()).not.toContain("secret internal detail");
+    const body = await response.json();
+    expect(body).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_request",
+        message: "Request could not be processed.",
+      },
+    });
+    expect(JSON.stringify(body)).not.toContain("secret internal detail");
     expect(new AppError("not_found", "x").status).toBe(404);
   });
 });

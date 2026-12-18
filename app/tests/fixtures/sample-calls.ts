@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { ORIGINAL_DATA_DIR } from "@/data/paths";
 import type { Role, ToolName } from "@/domain/types";
 
 export interface SampleCall {
@@ -18,7 +19,7 @@ export interface SampleCall {
 }
 
 const raw = readFileSync(
-  path.resolve(process.cwd(), "../data/sample_calls.json"),
+  path.join(ORIGINAL_DATA_DIR, "sample_calls.json"),
   "utf8",
 );
 

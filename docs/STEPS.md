@@ -4,12 +4,12 @@ Use this checklist to implement the project one step at a time.
 **Rule:** do not move to the next step until the current step’s acceptance checks pass.
 
 ## Guiding rules
-- [ ] Keep scope tight: implement only what the assignment requires.
-- [ ] Reliability > features: every behavior must be tested.
-- [ ] No system clock for business logic; use `meta.json.now`.
-- [ ] No data leakage; authorization runs before returning/mutating protected resources.
-- [ ] Do not hand-edit files in `data/` (treat as original fixtures).
-- [ ] Keep tradeoffs/assumptions in [`10_ASSUMPTIONS_AND_TRADEOFFS.md`](./10_ASSUMPTIONS_AND_TRADEOFFS.md), not in code paths.
+- [x] Keep scope tight: implement only what the assignment requires.
+- [x] Reliability > features: every behavior must be tested.
+- [x] No system clock for business logic; use `meta.json.now`.
+- [x] No data leakage; authorization runs before returning/mutating protected resources.
+- [x] Do not hand-edit files in `data/` (treat as original fixtures).
+- [x] Keep tradeoffs/assumptions in [`10_ASSUMPTIONS_AND_TRADEOFFS.md`](./10_ASSUMPTIONS_AND_TRADEOFFS.md), not in code paths.
 
 ## Phase 0 — Baseline & scope lock
 - [x] Read assignment + `data/sample_calls.json` + `data/*.json` (done during docs; re-check before coding).
@@ -112,7 +112,7 @@ Use this checklist to implement the project one step at a time.
 ## Phase 8 — FAQ search (safe, no leakage)
 - [x] Implement `search_faqs` with audience filter first. *(Added `app/src/tools/handlers/faqs.ts`; `filterFaqsForCaller` runs before any scoring or projection.)*
 - [x] Enforce audience rule: teen/parent see `all` only; coach sees `all`+`internal` (document assumption). *(Already in `app/src/auth/policy.ts`; test covers teen, parent, and coach.)*
-- [x] Implement deterministic ranking (relevance, then `updated_at` desc, then `faq_id`). *(Token coverage over question/answer/category, stop-word filtering, exact-phrase boost, half-of-terms threshold; documented in `10_ASSUMPTIONS_AND_TRADEOFFS.md`.)*
+- [x] Implement deterministic ranking (relevance, then `updated_at` desc, then `faq_id`). *(Token coverage over question/answer/category, stop-word filtering, all-meaningful-terms threshold, exact-phrase boost; documented in `10_ASSUMPTIONS_AND_TRADEOFFS.md`.)*
 - [x] Add tests: F004 sample query, internal FAQ hidden from teen/parent, F017 ranks above F002. *(Added `tests/tools/faqs.test.ts`; also F018 > F003, projection guards, no-match/stopword-only cases.)*
 
 **Status:** **Complete**. Wired into the registry. `npm test`: 18 files / 253 tests pass; `npx tsc --noEmit` clean.
@@ -156,54 +156,47 @@ Use this checklist to implement the project one step at a time.
 **Done when:** all endpoints work through the real HTTP contract.
 
 ## Phase 11 — Reliability & mutation testing (top priority)
-- [ ] Add/complete test suites:
-  - [ ] unit: schema, policy, date logic, ranking, projection, store/reset
-  - [ ] integration: all 8 tools + GET /tools + POST /reset
-  - [ ] negative/abuse: unknown fields, bad IDs, role tampering, malformed JSON
-  - [ ] sequences: reschedule->list, action->log, reset->original
-- [ ] Ensure all 4 error codes are exercised.
-- [ ] Ensure no response leaks `internal_note`, `mentor_id`, `logged_by`, `phone`, `parent_ids`, `joined_on`.
-- [ ] Install and configure **Stryker** for mutation testing (Vitest runner).
-- [ ] Add scripts: `test:mutation` (and optionally `test:coverage`).
-- [ ] Run mutation tests on critical modules first:
-  - [ ] authorization/policy
-  - [ ] schema validation
-  - [ ] session reschedule rules
-  - [ ] FAQ filtering/ranking
-  - [ ] store/reset/action-log
-- [ ] Fix surviving mutants (add/strengthen assertions) until mutation score is acceptable.
+- [x] Add/complete test suites:
+  - [x] unit: schema, policy, date logic, ranking, projection, store/reset
+  - [x] integration: all 8 tools + GET /tools + POST /reset
+  - [x] negative/abuse: unknown fields, bad IDs, role tampering, malformed JSON
+  - [x] sequences: reschedule->list, action->log, reset->original
+- [x] Ensure all 4 error codes are exercised.
+- [x] Ensure no response leaks `internal_note`, `mentor_id`, `logged_by`, `phone`, `parent_ids`, `joined_on`.
+- [x] Install and configure **Stryker** for mutation testing (Vitest runner).
+- [x] Add scripts: `test:mutation` (and optionally `test:coverage`).
+- [x] Run mutation tests on critical modules first:
+  - [x] authorization/policy
+  - [x] schema validation
+  - [x] session reschedule rules
+  - [x] FAQ filtering/ranking
+  - [x] store/reset/action-log
+- [x] Fix surviving mutants (add/strengthen assertions) until mutation score is acceptable.
 
-**Suggested Stryker setup (when implementing):**
-```bash
-npm i -D @stryker-mutator/core @stryker-mutator/vitest-runner
-npx stryker init
-```
-
-**Suggested command:**
-```bash
-npm run test:mutation
-```
+**Status:** **Complete**. Added `tests/http/reliability.test.ts` plus targeted regression tests (parse/policy/context/store/files/instance/faq/actions). Installed Stryker + Vitest runner + V8 coverage; config scopes mutation to `src/auth`, `src/schemas`, `src/services`, `src/data`, `src/tools/handlers`, and `src/http`. Final mutation run: **99.55% overall (637 killed, 21 timeout, 0 survived, 3 no-coverage)**, above the 70 break threshold.
 
 **Done when:** tests pass and mutation testing shows critical logic is actually asserted (not just executed).
 
 ## Phase 12 — Final verification & handoff
-- [ ] Run full test suite: `npm test`.
-- [ ] Run mutation suite: `npm run test:mutation`.
-- [ ] Manual smoke checks:
-  - [ ] `GET /tools` returns 8 tools
-  - [ ] sample calls behave as expected
-  - [ ] unauthorized ID tampering returns `forbidden`
-  - [ ] reschedule persists and is visible
-  - [ ] `actions_log.jsonl` appended for successful actions only
-  - [ ] `POST /reset` restores original state
-- [ ] Update `README.md` (run command, key data findings, assumptions).
-- [ ] Confirm no changes inside `data/`.
+- [x] Run full test suite: `npm test`.
+- [x] Run mutation suite: `npm run test:mutation`.
+- [x] Manual smoke checks:
+  - [x] `GET /tools` returns 8 tools
+  - [x] sample calls behave as expected
+  - [x] unauthorized ID tampering returns `forbidden`
+  - [x] reschedule persists and is visible
+  - [x] `actions_log.jsonl` appended for successful actions only
+  - [x] `POST /reset` restores original state
+- [x] Update `README.md` (run command, key data findings, assumptions).
+- [x] Confirm no changes inside `data/`.
+
+**Status:** **Complete**. `npm test`: 24 files / 328 tests pass. `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass. `npm run test:mutation` passes (99.55%, 0 survivors). Live smoke against `next start` confirmed the required endpoints/flows and reset restoration. `git diff -- data` is empty.
 
 **Done when:** a grader can run one command, tests are green, and behavior is explainable.
 
 ## Quick reference (do not forget)
-- [ ] Error codes only: `forbidden`, `not_found`, `invalid_request`, `needs_clarification`
-- [ ] Time source only: `data/meta.json` / runtime copy `now`
-- [ ] Action success only => append `actions_log.jsonl`
-- [ ] `POST /reset` => restore originals + clear action log
-- [ ] Reliability gate: unit/integration + mutation tests before final submission
+- [x] Error codes only: `forbidden`, `not_found`, `invalid_request`, `needs_clarification`
+- [x] Time source only: `data/meta.json` / runtime copy `now`
+- [x] Action success only => append `actions_log.jsonl`
+- [x] `POST /reset` => restore originals + clear action log
+- [x] Reliability gate: unit/integration + mutation tests before final submission

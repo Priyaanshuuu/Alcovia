@@ -146,7 +146,7 @@ describe("tool registry", () => {
 
   it("throws not_found for an unknown tool", () => {
     expect(() => getTool("unknown_tool")).toThrowError(
-      expect.objectContaining({ code: "not_found" }),
+      expect.objectContaining({ code: "not_found", message: "Unknown tool." }),
     );
   });
 

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveCaller } from "@/auth/context";
+import type { DataStore } from "@/data/store";
 import type { Role, ToolName } from "@/domain/types";
 import { parseArgs } from "@/schemas/parse";
+import { escalateToCoachHandler } from "@/tools/handlers/actions";
 import { getTool } from "@/tools/registry";
 import { sampleCall } from "../fixtures/sample-calls";
 import { createTempStore, type TempStoreFixture } from "../helpers/temp-store";
@@ -70,21 +72,24 @@ describe("reschedule_session", () => {
         session_id: "S057",
         new_datetime: "2026-12-28T17:30:00+05:30",
       }),
-    ).rejects.toMatchObject({ code: "needs_clarification" });
+    ).rejects.toMatchObject({
+      code: "needs_clarification",
+      message: "Multiple sessions share this ID; please identify the intended session.",
+    });
     expect(await fixture.store.readActionLog()).toEqual([]);
   });
 
   it("rejects cancelled S009 and past-scheduled S006 as invalid_request", async () => {
-    for (const [callerId, sessionId] of [
-      ["ST004", "S009"],
-      ["ST002", "S006"],
+    for (const [callerId, sessionId, message] of [
+      ["ST004", "S009", "Only scheduled sessions can be rescheduled."],
+      ["ST002", "S006", "This session has already started."],
     ] as const) {
       await expect(
         callTool("reschedule_session", callerId, "teen", {
           session_id: sessionId,
           new_datetime: "2026-12-28T17:30:00+05:30",
         }),
-      ).rejects.toMatchObject({ code: "invalid_request" });
+      ).rejects.toMatchObject({ code: "invalid_request", message });
     }
     expect(await fixture.store.readActionLog()).toEqual([]);
   });
@@ -95,7 +100,10 @@ describe("reschedule_session", () => {
         session_id: "S005",
         new_datetime: "2026-12-01T10:00:00+05:30",
       }),
-    ).rejects.toMatchObject({ code: "invalid_request" });
+    ).rejects.toMatchObject({
+      code: "invalid_request",
+      message: "New datetime must be a valid future ISO datetime.",
+    });
     expect(await fixture.store.readActionLog()).toEqual([]);
   });
 
@@ -105,7 +113,10 @@ describe("reschedule_session", () => {
         session_id: "S005",
         new_datetime: "2026-12-26T18:15:00+05:30",
       }),
-    ).rejects.toMatchObject({ code: "invalid_request" });
+    ).rejects.toMatchObject({
+      code: "invalid_request",
+      message: "The new time overlaps another session.",
+    });
     expect(await fixture.store.readActionLog()).toEqual([]);
   });
 
@@ -125,7 +136,147 @@ describe("reschedule_session", () => {
         session_id: "S999",
         new_datetime: "2026-12-28T17:30:00+05:30",
       }),
-    ).rejects.toMatchObject({ code: "not_found" });
+    ).rejects.toMatchObject({ code: "not_found", message: "Session not found." });
+  });
+
+  it("rejects a session starting exactly at meta.now", async () => {
+    const sessions = await fixture.store.getSessions();
+    await fixture.store.saveSessions(
+      sessions.map((session) =>
+        session.session_id === "S005"
+          ? { ...session, start: "2026-12-21T10:00:00+05:30" }
+          : session,
+      ),
+    );
+
+    await expect(
+      callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-28T17:30:00+05:30",
+      }),
+    ).rejects.toMatchObject({
+      code: "invalid_request",
+      message: "This session has already started.",
+    });
+  });
+
+  it("rejects a new datetime exactly at meta.now", async () => {
+    await expect(
+      callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-21T10:00:00+05:30",
+      }),
+    ).rejects.toMatchObject({
+      code: "invalid_request",
+      message: "New datetime must be a valid future ISO datetime.",
+    });
+  });
+
+  it("uses full duration minutes when checking overlap", async () => {
+    const sessions = await fixture.store.getSessions();
+    await fixture.store.saveSessions(
+      sessions.map((session) =>
+        session.session_id === "S066"
+          ? {
+              ...session,
+              start: "2026-12-28T17:40:00+05:30",
+              status: "scheduled",
+            }
+          : session,
+      ),
+    );
+
+    await expect(
+      callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-28T17:30:00+05:30",
+      }),
+    ).rejects.toMatchObject({
+      code: "invalid_request",
+      message: "The new time overlaps another session.",
+    });
+  });
+
+  it("allows back-to-back sessions at both overlap boundaries", async () => {
+    for (const [start, durationMin] of [
+      ["2026-12-28T18:15:00+05:30", 45],
+      ["2026-12-28T16:30:00+05:30", 60],
+    ] as const) {
+      const sessions = await fixture.store.getSessions();
+      await fixture.store.saveSessions(
+        sessions.map((session) =>
+          session.session_id === "S066"
+            ? { ...session, start, duration_min: durationMin, status: "scheduled" }
+            : session,
+        ),
+      );
+
+      const result = (await callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-28T17:30:00+05:30",
+      })) as { session: { start: string } };
+      expect(result.session.start).toBe("2026-12-28T17:30:00+05:30");
+    }
+  });
+
+  it("ignores a cancelled session when checking overlap", async () => {
+    const sessions = await fixture.store.getSessions();
+    await fixture.store.saveSessions(
+      sessions.map((session) =>
+        session.session_id === "S066"
+          ? {
+              ...session,
+              start: "2026-12-28T17:30:00+05:30",
+              status: "cancelled",
+            }
+          : session,
+      ),
+    );
+
+    await expect(
+      callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-28T17:30:00+05:30",
+      }),
+    ).resolves.toMatchObject({
+      session: { start: "2026-12-28T17:30:00+05:30" },
+    });
+  });
+
+  it("ignores another student's session when checking overlap", async () => {
+    const sessions = await fixture.store.getSessions();
+    await fixture.store.saveSessions(
+      sessions.map((session) =>
+        session.session_id === "S001"
+          ? {
+              ...session,
+              start: "2026-12-28T17:30:00+05:30",
+              status: "scheduled",
+            }
+          : session,
+      ),
+    );
+
+    await expect(
+      callTool("reschedule_session", "P014", "parent", {
+        session_id: "S005",
+        new_datetime: "2026-12-28T17:30:00+05:30",
+      }),
+    ).resolves.toMatchObject({
+      session: { start: "2026-12-28T17:30:00+05:30" },
+    });
+  });
+
+  it("updates only the targeted session", async () => {
+    await callTool("reschedule_session", "P014", "parent", {
+      session_id: "S005",
+      new_datetime: "2026-12-28T17:30:00+05:30",
+    });
+
+    const sessions = await fixture.store.getSessions();
+    expect(sessions.find((session) => session.session_id === "S064")?.start).toBe(
+      "2026-11-27T19:00:00+05:30",
+    );
   });
 });
 
@@ -178,6 +329,61 @@ describe("escalate_to_coach", () => {
       }),
     ).rejects.toMatchObject({ code: "invalid_request" });
     expect(await fixture.store.getEscalations()).toHaveLength(1);
+  });
+
+  it("trims the coach ID derived from the student record", async () => {
+    const students = await fixture.store.getStudents();
+    const auth = await resolveCaller(fixture.store, "P009", "parent");
+    const patchedStore: DataStore = {
+      ...fixture.store,
+      getStudents: async () =>
+        students.map((student) =>
+          student.student_id === "ST009"
+            ? { ...student, coach_id: "  C02  " }
+            : student,
+        ),
+    };
+    const args = parseArgs(getTool("escalate_to_coach").argsSchema, {
+      student_id: "st009",
+      reason: "mentor_change",
+      summary: "Requested a different mentor.",
+    });
+
+    const result = await escalateToCoachHandler(args as never, {
+      auth,
+      store: patchedStore,
+    });
+
+    expect(result.task.coach_id).toBe("C02");
+    expect((await fixture.store.getEscalations())[0].coach_id).toBe("C02");
+  });
+
+  it("asks for clarification when the student has no coach", async () => {
+    const students = await fixture.store.getStudents();
+    const auth = await resolveCaller(fixture.store, "P009", "parent");
+    const patchedStore: DataStore = {
+      ...fixture.store,
+      getStudents: async () =>
+        students.map((student) =>
+          student.student_id === "ST009"
+            ? { ...student, coach_id: "   " }
+            : student,
+        ),
+    };
+    const args = parseArgs(getTool("escalate_to_coach").argsSchema, {
+      student_id: "ST009",
+      reason: "mentor_change",
+      summary: "Requested a different mentor.",
+    });
+
+    await expect(
+      escalateToCoachHandler(args as never, { auth, store: patchedStore }),
+    ).rejects.toMatchObject({
+      code: "needs_clarification",
+      message: "No coach is assigned to this student.",
+    });
+    expect(await fixture.store.getEscalations()).toEqual([]);
+    expect(await fixture.store.readActionLog()).toEqual([]);
   });
 
   it("generates a new unique ID for a second escalation", async () => {

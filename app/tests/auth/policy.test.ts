@@ -3,6 +3,7 @@ import { resolveCaller } from "@/auth/context";
 import {
   assertCanAccessSession,
   assertCanAccessStudent,
+  assertFaqAccess,
   canAccessStudent,
   canSeeInternalFaqs,
   filterFaqsForCaller,
@@ -68,7 +69,10 @@ describe("student access (BOLA)", () => {
     const ctx = await resolveCaller(fixture.store, "P001", "parent");
 
     expect(() => assertCanAccessStudent(ctx, "ST002")).toThrowError(
-      expect.objectContaining({ code: "forbidden" }),
+      expect.objectContaining({
+        code: "forbidden",
+        message: "You are not allowed to access this student.",
+      }),
     );
   });
 });
@@ -88,7 +92,7 @@ describe("requireAuthorizedStudent", () => {
     const students = await fixture.store.getStudents();
 
     expect(() => requireAuthorizedStudent(ctx, students, "ST999")).toThrowError(
-      expect.objectContaining({ code: "not_found" }),
+      expect.objectContaining({ code: "not_found", message: "Student not found." }),
     );
   });
 
@@ -178,5 +182,42 @@ describe("FAQ audience filtering (field-level / data leakage)", () => {
     const visible = filterFaqsForCaller(ctx, await fixture.store.getFaqs());
 
     expect(visible.some((faq) => faq.faq_id === "F004")).toBe(true);
+  });
+
+  it("allows explicit access to an audience-visible FAQ", async () => {
+    const coach = await resolveCaller(fixture.store, "C01", "coach");
+    const teen = await resolveCaller(fixture.store, "ST001", "teen");
+    const faqs = await fixture.store.getFaqs();
+    const publicFaq = faqs.find((faq) => faq.audience === "all");
+    const internalFaq = faqs.find((faq) => faq.audience === "internal");
+    if (!publicFaq || !internalFaq) {
+      throw new Error("expected both FAQ audiences in fixtures");
+    }
+
+    expect(() => assertFaqAccess(teen, publicFaq)).not.toThrow();
+    expect(() => assertFaqAccess(coach, internalFaq)).not.toThrow();
+  });
+
+  it("drops unknown audience values for coaches and teens", async () => {
+    const coach = await resolveCaller(fixture.store, "C01", "coach");
+    const teen = await resolveCaller(fixture.store, "ST001", "teen");
+    const faqs = await fixture.store.getFaqs();
+    const unknown = { ...faqs[0], audience: "restricted" as never };
+
+    expect(filterFaqsForCaller(coach, [...faqs, unknown])).not.toContainEqual(
+      unknown,
+    );
+    expect(filterFaqsForCaller(teen, [...faqs, unknown])).not.toContainEqual(
+      unknown,
+    );
+    expect(() => assertFaqAccess(coach, unknown)).toThrowError(
+      expect.objectContaining({
+        code: "forbidden",
+        message: "You are not allowed to access this FAQ.",
+      }),
+    );
+    expect(() => assertFaqAccess(teen, unknown)).toThrowError(
+      expect.objectContaining({ code: "forbidden" }),
+    );
   });
 });

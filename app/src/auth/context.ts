@@ -24,7 +24,8 @@ export async function resolveCaller(
   callerId: string,
   role: Role,
 ): Promise<AuthContext> {
-  const normalizedCallerId = callerId.trim();
+  // IDs are normalized inside `idsEqual`, so no separate trim is needed here.
+  const normalizedCallerId = callerId;
 
   if (role === "teen") {
     const student = (await store.getStudents()).find((s) =>

@@ -93,14 +93,28 @@ describe("get_progress args", () => {
     ).toEqual({ student_id: "ST012", to: "2026-12-21" });
   });
 
-  it("rejects from after to", () => {
+  it("accepts an inclusive range where from equals to", () => {
+    expect(
+      parseArgs(toolArgSchemas.get_progress, {
+        student_id: "ST012",
+        from: "2026-12-21",
+        to: "2026-12-21",
+      }),
+    ).toEqual({ student_id: "ST012", from: "2026-12-21", to: "2026-12-21" });
+  });
+
+  it("rejects from after to with the exact contract message", () => {
     expect(() =>
       parseArgs(toolArgSchemas.get_progress, {
         student_id: "ST012",
         from: "2026-12-22",
         to: "2026-12-21",
       }),
-    ).toThrow();
+    ).toThrowError(
+      expect.objectContaining({
+        message: "Invalid request: from: 'from' must not be after 'to'",
+      }),
+    );
   });
 
   it("rejects an impossible date", () => {

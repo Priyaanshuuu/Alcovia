@@ -2,7 +2,7 @@
 
 ## Unclear requirements / dataset gaps
 - `POST /reset` body and success payload are not fully specified (assignment states it restores original dataset and clears action log).
-- `search_faqs` matching algorithm is unspecified; sample only requires right entry first and internal/forbidden entries absent.
+- `search_faqs` matching algorithm is unspecified; the canonical sample expects only F004, with internal/forbidden entries absent.
 - Reschedule policy constraints (24h notice, monthly limit, overlap rules, past-scheduled handling) are not fully specified.
 - Internal FAQ visibility to coaches is not explicitly stated.
 - Duplicate session IDs exist in data (S057) with no stated behavior.
@@ -23,7 +23,7 @@
 | Overlap rule | Reject reschedule when new slot overlaps another non-cancelled session for same student (`invalid_request`) | Conservative safety assumption; avoids double-booking. |
 | FAQ audience | teen/parent: `all` only; coach: `all` + `internal` | Prevents internal policy leakage; gives coaches operational context (assumption). |
 | FAQ ranking | relevance desc, `updated_at` desc, `faq_id` asc | Surfaces newer conflicting policy first (F017 over F002, F018 over F003). |
-| FAQ match threshold | Ignore common question words; require at least half of meaningful query terms (minimum 1), with a small exact-phrase boost | Prevents generic single-word overlaps from flooding results; matching is unspecified by the assignment. |
+| FAQ match threshold | Ignore common question words; require every meaningful query term (minimum 1), with a small exact-phrase boost | Prevents partially related FAQs such as F001 from being guessed for the F004 sample query; matching is unspecified by the assignment. |
 | ID matching | Case-insensitive lookup; canonical stored IDs in responses | Handles `st003` progress-log anomaly without hiding data. |
 | Name matching | Trim + casefold + substring | Handles ST011 leading-space/lowercase anomaly. |
 | Unknown args/fields | Reject (strict Zod schemas) | Prevents mass assignment / property-level abuse (OWASP API3). |
@@ -33,6 +33,7 @@
 | Action IDs | Server-generated unique strings (`T-...`, `FB-...`) | Sample states IDs can be any unique string. |
 | Reset scope | Restore all supplied JSON datasets + clear `actions_log.jsonl` + clear runtime escalation/feedback stores + clear cache | Ensures deterministic test runs. |
 | Action log timestamp | Use `meta.json.now` | Avoids system clock; deterministic. |
+| Mutation testing scope | Stryker targets auth, schemas, services, store, tool handlers, and HTTP dispatch; test helpers resolve the real `data/` via `ALCOVIA_DATA_DIR` in the sandbox | Focuses the score on security/correctness-critical logic without mutating descriptions or framework boilerplate. |
 
 ## Security tradeoffs
 - **Body-supplied identity is accepted for the assignment** but is not production authentication. Production must derive identity from verified server-side session/JWT and enforce the same policy engine.

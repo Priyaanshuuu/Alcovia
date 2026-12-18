@@ -7,13 +7,13 @@ import type { searchFaqsArgs } from "@/schemas/tools";
 import type { ToolExecutionContext } from "../types";
 
 /** Common question words carry no search signal and must not dominate ranking. */
-const STOP_WORDS = new Set([
+export const STOP_WORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "do", "does", "did",
   "how", "what", "when", "where", "why", "who", "i", "my", "we", "our",
   "to", "of", "for", "in", "on", "at", "and", "or", "can", "be",
 ]);
 
-function tokenize(value: string): string[] {
+export function tokenize(value: string): string[] {
   return value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 }
 
@@ -29,9 +29,8 @@ export function rankFaqs(faqs: Faq[], query: string): RankedFaq[] {
     return [];
   }
 
-  // Require at least half of the meaningful terms so generic single-word
-  // overlaps cannot flood results. At least one term is always required.
-  const threshold = Math.max(1, Math.ceil(meaningful.length / 2));
+  // Require every meaningful term so partially related FAQs are not guessed.
+  const threshold = meaningful.length;
   const phrase = normalizeText(query);
 
   const ranked: RankedFaq[] = [];

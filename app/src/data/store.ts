@@ -13,6 +13,7 @@ import type {
   Session,
   Student,
 } from "@/domain/types";
+import { DATA_ENCODING, LOCK_RESOURCES } from "./constants";
 import {
   appendJsonLine,
   atomicWriteJson,
@@ -82,8 +83,8 @@ export function createDataStore(
   async function copyDatasets(): Promise<void> {
     await fs.mkdir(options.runtimeDir, { recursive: true });
     for (const name of DATASET_FILES) {
-      const content = await fs.readFile(path.join(options.originalDir, name), "utf8");
-      await fs.writeFile(runtimePath(name), content, "utf8");
+      const content = await fs.readFile(path.join(options.originalDir, name), DATA_ENCODING);
+      await fs.writeFile(runtimePath(name), content, DATA_ENCODING);
     }
   }
 
@@ -97,7 +98,7 @@ export function createDataStore(
     }
     if (!(await fileExists(options.actionLogPath))) {
       await fs.mkdir(path.dirname(options.actionLogPath), { recursive: true });
-      await fs.writeFile(options.actionLogPath, "", "utf8");
+      await fs.writeFile(options.actionLogPath, "", DATA_ENCODING);
     }
     cache.clear();
   }
@@ -147,7 +148,7 @@ export function createDataStore(
 
     appendAction: async (entry) => {
       await ensureInitialized();
-      await locks.get("actions_log").runExclusive(async () => {
+      await locks.get(LOCK_RESOURCES.actionsLog).runExclusive(async () => {
         await appendJsonLine(options.actionLogPath, entry);
       });
     },
@@ -161,14 +162,14 @@ export function createDataStore(
     withLock: (resource, work) => locks.get(resource).runExclusive(work),
 
     reset: async () => {
-      await locks.get("reset").runExclusive(async () => {
+      await locks.get(LOCK_RESOURCES.reset).runExclusive(async () => {
         await fs.rm(options.runtimeDir, { recursive: true, force: true });
         await copyDatasets();
         for (const name of RUNTIME_STORE_FILES) {
           await atomicWriteJson(runtimePath(name), []);
         }
         await fs.mkdir(path.dirname(options.actionLogPath), { recursive: true });
-        await fs.writeFile(options.actionLogPath, "", "utf8");
+        await fs.writeFile(options.actionLogPath, "", DATA_ENCODING);
         cache.clear();
         initPromise = Promise.resolve();
       });

@@ -12,9 +12,7 @@ export function canAccessStudent(ctx: AuthContext, studentId: string): boolean {
   if (ctx.caller.role === "teen") {
     return idsEqual(ctx.caller.record.student_id, studentId);
   }
-  if (ctx.caller.role === "parent") {
-    return ctx.caller.record.student_ids.some((id) => idsEqual(id, studentId));
-  }
+  // Parents and coaches share the same explicit student allowlist.
   return ctx.caller.record.student_ids.some((id) => idsEqual(id, studentId));
 }
 

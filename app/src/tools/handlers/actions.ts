@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { assertCanAccessSession } from "@/auth/policy";
+import { LOCK_RESOURCES } from "@/data/constants";
 import { invalidRequest, needsClarification, notFound } from "@/domain/errors";
 import type { EscalationTask, FeedbackItem } from "@/domain/types";
 import { appendActionLog } from "@/services/action-log";
@@ -20,7 +21,7 @@ export async function rescheduleSessionHandler(
   args: z.output<typeof rescheduleSessionArgs>,
   { auth, store }: ToolExecutionContext,
 ): Promise<{ session: ReturnType<typeof projectSession> }> {
-  return store.withLock("sessions", async () => {
+  return store.withLock(LOCK_RESOURCES.sessions, async () => {
     const sessions = await store.getSessions();
     const matches = sessions.filter((session) =>
       idsEqual(session.session_id, args.session_id),
@@ -94,7 +95,7 @@ export async function escalateToCoachHandler(
   args: z.output<typeof escalateToCoachArgs>,
   { auth, store }: ToolExecutionContext,
 ): Promise<{ task: ReturnType<typeof projectEscalation> }> {
-  return store.withLock("escalations", async () => {
+  return store.withLock(LOCK_RESOURCES.escalations, async () => {
     const student = await resolveAuthorizedStudent(auth, store, args.student_id);
     // The coach always comes from the student record, never from caller input.
     const coachId = student.coach_id.trim();
@@ -134,7 +135,7 @@ export async function logFeedbackHandler(
   args: z.output<typeof logFeedbackArgs>,
   { auth, store }: ToolExecutionContext,
 ): Promise<{ feedback: ReturnType<typeof projectFeedback> }> {
-  return store.withLock("feedback", async () => {
+  return store.withLock(LOCK_RESOURCES.feedback, async () => {
     const student = await resolveAuthorizedStudent(auth, store, args.student_id);
     const existing = await store.getFeedback();
     const item: FeedbackItem = {

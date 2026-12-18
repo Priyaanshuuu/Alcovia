@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { AppError } from "@/domain/errors";
 import {
   describeZodError,
@@ -69,6 +70,68 @@ describe("describeZodError", () => {
     expect(message).not.toContain("at ");
     expect(message).not.toContain("node_modules");
     expect(message).not.toContain("src/");
+  });
+
+  it("formats path and no-path issues exactly", () => {
+    const withPath = listStudentsArgs.safeParse({ name: 1 });
+    const noPath = z.string().safeParse(1);
+    if (withPath.success || noPath.success) {
+      throw new Error("expected failure");
+    }
+
+    expect(describeZodError(withPath.error)).toBe(
+      "Invalid request: name: Invalid input: expected string, received number",
+    );
+    expect(describeZodError(noPath.error)).toBe(
+      "Invalid request: Invalid input: expected string, received number",
+    );
+  });
+
+  it("handles an error with no issues", () => {
+    expect(describeZodError({ issues: [] } as never)).toBe("Invalid request.");
+  });
+
+  it("joins multi-segment issue paths with a dot", () => {
+    const result = z
+      .object({ nested: z.object({ field: z.string() }) })
+      .safeParse({ nested: { field: 1 } });
+    if (result.success) {
+      throw new Error("expected failure");
+    }
+
+    expect(describeZodError(result.error)).toBe(
+      "Invalid request: nested.field: Invalid input: expected string, received number",
+    );
+  });
+
+  it("does not truncate a message exactly 200 characters long", () => {
+    const result = z
+      .string()
+      .refine(() => false, { message: "x".repeat(183) })
+      .safeParse("value");
+    if (result.success) {
+      throw new Error("expected failure");
+    }
+
+    const message = describeZodError(result.error);
+    expect(message).toHaveLength(200);
+    expect(message.endsWith("…")).toBe(false);
+  });
+
+  it("truncates oversized issues at 200 characters plus an ellipsis", () => {
+    const result = z
+      .string()
+      .refine(() => false, { message: "x".repeat(250) })
+      .safeParse("value");
+    if (result.success) {
+      throw new Error("expected failure");
+    }
+
+    const message = describeZodError(result.error);
+    const original = `Invalid request: ${"x".repeat(250)}`;
+
+    expect(message).toHaveLength(201);
+    expect(message).toBe(`${original.slice(0, 200)}…`);
   });
 });
 

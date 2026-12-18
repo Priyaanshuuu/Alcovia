@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveCaller } from "@/auth/context";
+import type { DataStore } from "@/data/store";
 import type { Role, ToolName } from "@/domain/types";
 import { parseArgs } from "@/schemas/parse";
 import { getTool } from "@/tools/registry";
+import { listStudentsHandler } from "@/tools/handlers/reads";
 import { sampleCall } from "../fixtures/sample-calls";
 import { createTempStore, type TempStoreFixture } from "../helpers/temp-store";
 
@@ -173,7 +175,10 @@ describe("get_roadmap authorization and edge cases", () => {
     ] as const) {
       await expect(
         callTool("get_roadmap", callerId, role, { student_id: "ST015" }),
-      ).rejects.toMatchObject({ code: "not_found" });
+      ).rejects.toMatchObject({
+        code: "not_found",
+        message: "Roadmap not found for this student.",
+      });
     }
   });
 
@@ -356,5 +361,59 @@ describe("get_progress date handling and projection", () => {
     await expect(
       callTool("get_progress", "P001", "parent", { student_id: "ST999" }),
     ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("read handler edge rules", () => {
+  it("sorts listed students by canonical ID even when storage is unordered", async () => {
+    const auth = await resolveCaller(fixture.store, "P004", "parent");
+    const students = await fixture.store.getStudents();
+    const reversed = {
+      ...fixture.store,
+      getStudents: async () => [...students].reverse(),
+    } as DataStore;
+
+    const result = await listStudentsHandler({}, { auth, store: reversed });
+
+    expect(result.students.map((student) => student.student_id)).toEqual([
+      "ST005",
+      "ST006",
+    ]);
+  });
+
+  it("treats a session starting exactly at meta.now as past, not upcoming", async () => {
+    const sessions = await fixture.store.getSessions();
+    await fixture.store.saveSessions(
+      sessions.map((session) =>
+        session.session_id === "S005"
+          ? { ...session, start: "2026-12-21T10:00:00+05:30" }
+          : session,
+      ),
+    );
+
+    const upcoming = (await callTool("list_sessions", "P014", "parent", {
+      student_id: "ST014",
+      status: "upcoming",
+    })) as { sessions: { session_id: string }[] };
+    expect(upcoming.sessions.map((session) => session.session_id)).not.toContain(
+      "S005",
+    );
+
+    const past = (await callTool("list_sessions", "P014", "parent", {
+      student_id: "ST014",
+      status: "past",
+    })) as { sessions: { session_id: string }[] };
+    expect(past.sessions.map((session) => session.session_id)).toContain("S005");
+  });
+
+  it("excludes future sessions from the past filter", async () => {
+    const result = (await callTool("list_sessions", "ST004", "teen", {
+      student_id: "ST004",
+      status: "past",
+    })) as { sessions: { session_id: string }[] };
+
+    expect(result.sessions.map((session) => session.session_id)).not.toContain(
+      "S009",
+    );
   });
 });
