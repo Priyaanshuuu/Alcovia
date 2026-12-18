@@ -1,4 +1,4 @@
-import type { AppError, ErrorCode } from "@/domain/errors";
+import { AppError, type ErrorCode } from "@/domain/errors";
 
 export interface SuccessEnvelope<T> {
   ok: true;
@@ -30,4 +30,17 @@ export function fail(code: ErrorCode, message: string): ErrorEnvelope {
 /** Convert an AppError into the contract error envelope. */
 export function failFromError(error: AppError): ErrorEnvelope {
   return fail(error.code, error.message);
+}
+
+/**
+ * Map any failure to a contract-safe Response. Unexpected errors are collapsed
+ * to a generic invalid_request so no stack trace, path, or internal detail leaks.
+ */
+export function errorResponse(error: unknown): Response {
+  if (error instanceof AppError) {
+    return Response.json(failFromError(error), { status: error.status });
+  }
+  return Response.json(fail("invalid_request", "Request could not be processed."), {
+    status: 400,
+  });
 }

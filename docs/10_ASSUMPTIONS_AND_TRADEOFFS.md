@@ -14,6 +14,7 @@
 | Decision | Choice | Why |
 |---|---|---|
 | HTTP status mapping | 400 `invalid_request`, 403 `forbidden`, 404 `not_found`, 409 `needs_clarification` | Error codes are fixed by assignment; statuses make behavior predictable and testable. |
+| Unexpected internal error | Generic `invalid_request` (400), no detail | The contract defines only four codes; a generic message prevents stack/path/internal leakage. |
 | Unauthorized access to existing student/resource | Return `forbidden` | Prevents object-existence oracle; aligns with OWASP BOLA/least privilege. |
 | Unknown caller identity | Return `invalid_request` | Caller identity is required request context; unknown/malformed identity is invalid. |
 | Missing roadmap (ST015) | `not_found` after authorization | No data to return; guessing is forbidden. |

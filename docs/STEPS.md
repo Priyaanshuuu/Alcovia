@@ -145,11 +145,13 @@ Use this checklist to implement the project one step at a time.
 **Done when:** actions are safe, persisted, logged, and observable.
 
 ## Phase 10 — Route wiring
-- [ ] Implement `POST /tools/[tool]/route.ts` dispatcher.
-- [ ] Handle malformed JSON as `invalid_request`.
-- [ ] Validate envelope -> resolve tool -> validate args -> authorize/execute -> map errors.
-- [ ] Implement `POST /reset` route.
-- [ ] Add integration tests for unknown tool, bad method/body, reset endpoint.
+- [x] Implement `POST /tools/[tool]/route.ts` dispatcher. *(Added `app/app/tools/[tool]/route.ts` with awaited dynamic `params` and `app/src/http/dispatch.ts`; `app/src/data/instance.ts` holds one shared store per process.)*
+- [x] Handle malformed JSON as `invalid_request`. *(Request body parse failure mapped to the contract error with a generic message.)*
+- [x] Validate envelope -> resolve tool -> validate args -> authorize/execute -> map errors. *(Central pipeline; all AppErrors mapped through `errorResponse`, unexpected failures collapsed to a safe `invalid_request`.)*
+- [x] Implement `POST /reset` route. *(Added `app/app/reset/route.ts`; body ignored; returns `ok({ reset: true })`.)*
+- [x] Add integration tests for unknown tool, bad method/body, reset endpoint. *(Added `tests/http/dispatch.test.ts` and `tests/http/routes.test.ts`; live HTTP smoke confirmed 200/404/400/405 and reset restoration.)*
+
+**Status:** **Complete**. All endpoints work through real HTTP. `npm test`: 21 files / 287 tests pass; `npx tsc --noEmit` clean. Live smoke: GET /tools 200 (8 tools), sample tool 200, unknown tool 404, malformed JSON 400, GET on tool route 405, reschedule visible in later read, POST /reset restores S005.
 
 **Done when:** all endpoints work through the real HTTP contract.
 
